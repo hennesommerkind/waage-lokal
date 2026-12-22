@@ -217,10 +217,13 @@ class Funk:
                     await asyncio.wait_for(connection.encrypt(), 15)
                     log.debug("Verschlüsselung mit gespeicherter Kopplung aktiv")
                 except Exception as e:  # noqa: BLE001
-                    # typisch nach Batteriewechsel: Die Waage hat die Kopplung vergessen
-                    log.info("Gespeicherte Kopplung wird von der Waage nicht mehr angenommen (%r) – koppele neu", e)
-                    await self.kopplung_vergessen(connection.peer_address)
-                    raise Getrennt("Kopplung verworfen, neuer Versuch bei der nächsten Meldung der Waage") from e
+                    # Nur wenn die Waage den Schlüssel ausdrücklich nicht (mehr) kennt, ist die Kopplung hinfällig
+                    # (typisch nach Batteriewechsel). Ein Verbindungsabriss ist KEIN Grund, sie zu verwerfen.
+                    if getattr(e, "error_code", None) == hci.HCI_PIN_OR_KEY_MISSING_ERROR:
+                        log.info("Die Waage kennt die gespeicherte Kopplung nicht mehr – koppele neu")
+                        await self.kopplung_vergessen(connection.peer_address)
+                        raise Getrennt("Kopplung verworfen, neuer Versuch bei der nächsten Meldung der Waage") from e
+                    raise Getrennt(f"Verbindung beim Verschlüsseln abgerissen ({e!r})") from e
 
             peer = Peer(connection)
             try:

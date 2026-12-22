@@ -1,3 +1,8 @@
+## 0.1.2
+
+- Behoben: Ein Verbindungsabriss beim Verschlüsseln wurde als „Kopplung ungültig“ gewertet und die Kopplung gelöscht.
+- Ist der Adapter kurz weg (USB meldet sich neu an), wird nach 8 statt 30 Sekunden neu versucht.
+
 ## 0.1.1
 
 - Behoben: Wirbt die Waage nach einer Sitzung ohne Pause weiter, wurde die nächste Wiegung nicht abgeholt.

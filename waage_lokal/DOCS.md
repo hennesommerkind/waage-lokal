@@ -29,8 +29,10 @@ Zwei Dinge sind bewusst anders als beim Vorbild und deshalb am ehesten Fehlerque
 
 - Bluetooth-Adapter am Home-Assistant-Rechner, höchstens ein paar Meter von der Waage entfernt.
   **Das Add-on übernimmt den Adapter allein.** Nutzt Home Assistant ihn für andere Bluetooth-Geräte,
-  braucht es einen zweiten USB-Stick (dann „adapter“ passend setzen). Die Bluetooth-Integration von
-  Home Assistant meldet den übernommenen Adapter als nicht verfügbar – das ist dann richtig so.
+  braucht es einen zweiten USB-Stick (dann „adapter“ passend setzen). **Die Bluetooth-Integration von
+  Home Assistant muss für diesen Adapter deaktiviert sein** (Geräte & Dienste → Bluetooth → ⋮ → Deaktivieren).
+  Sonst versucht sie, den „verschwundenen“ Adapter zurückzuholen, und setzt ihn dabei mitten in einer
+  Sitzung zurück.
 - Für die Sensoren: Mosquitto-Add-on und MQTT-Integration (bei Zigbee2MQTT ohnehin vorhanden).
 
 ## Einrichten

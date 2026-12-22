@@ -21,7 +21,7 @@ import funk as funk_mod
 import hci_kanal
 import sitzung
 
-VERSION = "0.1.1"
+VERSION = "0.1.2"
 log = logging.getLogger("waage")
 
 STANDARD = {
@@ -269,9 +269,11 @@ async def amain() -> int:
 
     daten = os.environ.get("WAAGE_DATEN", "/data")
     ziel = os.environ.get("WAAGE_ABLAGE", "/share/waage")
+    pause = 30
     while not stop.is_set():
         dienst = Dienst(opt, daten, ziel)
         adapter_melden(int(opt.get("adapter") or 0))
+        pause = 30
         arbeit = asyncio.create_task(dienst.lauf(stop))
         warten = asyncio.create_task(stop.wait())
         try:
@@ -279,18 +281,20 @@ async def amain() -> int:
             if arbeit.done() and arbeit.exception():
                 e = arbeit.exception()
                 nr = getattr(e, "errno", None) if isinstance(e, OSError) else None
+                # Adapter kurz weg (USB meldet sich neu an) oder Befehl ohne Antwort: bald wieder versuchen
+                pause = 30 if nr in (16, 1, 13) else 8
                 if nr == 16:
                     log.error("Der Bluetooth-Adapter ist belegt. Nutzt Home Assistant ihn gerade selbst? Dann unter "
                               "Einstellungen → Geräte & Dienste → Bluetooth diesen Adapter deaktivieren oder einen "
-                              "zweiten USB-Stick einstecken. Neuer Versuch in 30 s.")
+                              "zweiten USB-Stick einstecken. Neuer Versuch in %d s.", pause)
                 elif nr in (19, 97, 93):
-                    log.error("Kein nutzbarer Bluetooth-Adapter hci%s gefunden (%s). Neuer Versuch in 30 s.",
-                              opt.get("adapter", 0), e)
+                    log.error("Kein nutzbarer Bluetooth-Adapter hci%s gefunden (%s). Neuer Versuch in %d s.",
+                              opt.get("adapter", 0), e, pause)
                 elif nr in (1, 13):
                     log.error("Keine Berechtigung für den Bluetooth-Adapter (%s). Bitte das Add-on einmal neu "
                               "installieren, damit Home Assistant die Rechte aus config.yaml übernimmt.", e)
                 else:
-                    log.error("Unerwarteter Fehler: %r – Neustart in 30 s", e)
+                    log.error("Unerwarteter Fehler: %r – Neustart in %d s (Adapter vom System zurückgesetzt?)", e, pause)
                     log.debug("Einzelheiten", exc_info=e)
         finally:
             for t in (arbeit, warten):
@@ -299,7 +303,7 @@ async def amain() -> int:
             await dienst.ende()
         if not stop.is_set():
             try:
-                await asyncio.wait_for(stop.wait(), 30)
+                await asyncio.wait_for(stop.wait(), pause)
             except asyncio.TimeoutError:
                 pass
     log.info("Beendet – der Bluetooth-Adapter ist wieder frei")
