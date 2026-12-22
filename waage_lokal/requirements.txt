@@ -1,0 +1,3 @@
+bumble==0.0.236
+paho-mqtt>=2.1,<3
+tzdata

@@ -1,0 +1,53 @@
+configuration:
+  adapter:
+    name: Bluetooth-Adapter
+    description: Nummer des Adapters (0 = hci0). Das Add-on übernimmt ihn exklusiv; Home Assistant kann ihn solange nicht selbst nutzen.
+  waage_adresse:
+    name: Adresse der Waage
+    description: Leer lassen – die Waage wird bei der Einrichtung (Knopf 3 s) von selbst gefunden und gemerkt.
+  schluessel:
+    name: Schlüssel
+    description: "eigen = das Add-on hinterlegt bei der Einrichtung einen eigenen Schlüssel in der Waage (kein Withings-Konto nötig). withings = den Schlüssel aus dem Withings-Konto unten eintragen."
+  withings_kl:
+    name: Withings-Schlüssel (kl)
+    description: Nur bei „schluessel = withings“. 32 Zeichen.
+  withings_adv_key:
+    name: Withings-Werbeschlüssel (optional)
+    description: Nur nötig, um den Withings-Schlüssel nach einem Batteriewechsel wieder in die Waage zu schreiben.
+  withings_konto_id:
+    name: Withings-Konto-ID (optional)
+    description: Gehört zum Werbeschlüssel.
+  wlan_abschalten:
+    name: WLAN der Waage abschalten
+    description: Erst ohne WLAN meldet sich die Waage nach jeder Wiegung per Bluetooth – und schickt nichts mehr an Withings.
+  messungen_loeschen:
+    name: Messungen nach dem Abholen von der Waage löschen
+    description: Die Waage merkt sich höchstens 16 Messungen. Gelöscht wird erst, wenn sie sicher abgelegt sind.
+  benutzerliste:
+    name: Benutzerliste der Waage
+    description: "aus = nichts anfassen (richtig, solange die Waage ihre Benutzer kennt). withings = Liste einmal bei Withings abholen und aufheben. gespeichert = aufgehobene Liste ohne Internet erneut übertragen."
+  personen:
+    name: Personen
+    description: "Benutzer-ID der Waage einem Namen zuordnen, z. B. id: 12345678, name: Max, groesse_cm: 180 (Größe nur für den BMI). Die ID steht nach der ersten Messung im Protokoll."
+  mqtt:
+    name: Sensoren in Home Assistant anlegen (MQTT)
+    description: Nutzt von selbst das Mosquitto-Add-on.
+  mqtt_host:
+    name: MQTT-Server (optional)
+    description: Nur ausfüllen, wenn ein anderer Broker als das Mosquitto-Add-on benutzt wird.
+  mqtt_port:
+    name: MQTT-Port (optional)
+  mqtt_benutzer:
+    name: MQTT-Benutzer (optional)
+  mqtt_passwort:
+    name: MQTT-Passwort (optional)
+  webdav_url:
+    name: WebDAV-Ordner (optional)
+    description: "Zielordner, z. B. HiDrive: https://webdav.hidrive.strato.com/users/BENUTZERNAME/Waage – dorthin werden messungen.jsonl und messungen.csv nach jeder Wiegung geladen."
+  webdav_benutzer:
+    name: WebDAV-Benutzer (optional)
+  webdav_passwort:
+    name: WebDAV-Passwort (optional)
+  protokoll:
+    name: Protokoll
+    description: „ausfuehrlich“ zeigt jeden gesendeten und empfangenen Rahmen – für die Fehlersuche.

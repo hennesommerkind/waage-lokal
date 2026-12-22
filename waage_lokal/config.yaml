@@ -1,0 +1,54 @@
+name: Waage lokal
+version: "0.1.0"
+slug: waage_lokal
+description: Withings/Nokia Body+ per Bluetooth auslesen – ohne Withings-Cloud
+url: https://github.com/hennesommerkind/waage-lokal
+arch:
+  - amd64
+  - aarch64
+init: false
+startup: application
+boot: auto
+host_network: true
+privileged:
+  - NET_ADMIN
+  - NET_RAW
+apparmor: false
+hassio_api: true
+services:
+  - mqtt:want
+map:
+  - type: share
+    read_only: false
+options:
+  adapter: 0
+  schluessel: eigen
+  wlan_abschalten: true
+  messungen_loeschen: true
+  benutzerliste: aus
+  personen: []
+  mqtt: true
+  protokoll: normal
+schema:
+  adapter: int(0,15)
+  waage_adresse: str?
+  schluessel: list(eigen|withings)
+  withings_kl: password?
+  withings_adv_key: password?
+  withings_konto_id: int?
+  wlan_abschalten: bool
+  messungen_loeschen: bool
+  benutzerliste: list(aus|withings|gespeichert)
+  personen:
+    - id: int
+      name: str
+      groesse_cm: int?
+  mqtt: bool
+  mqtt_host: str?
+  mqtt_port: port?
+  mqtt_benutzer: str?
+  mqtt_passwort: password?
+  webdav_url: url?
+  webdav_benutzer: str?
+  webdav_passwort: password?
+  protokoll: list(normal|ausfuehrlich)
