@@ -149,6 +149,13 @@ class Funk:
             self.eigene_adresse = hci.OwnAddressType.RANDOM  # Adapter ohne feste Adresse
         log.info("Bluetooth-Adapter bereit (Adresse %s)", self.device.public_address)
 
+    async def lebenszeichen(self) -> None:
+        """Harmlose Anfrage an den Adapter. Wirft, wenn er weg ist (z. B. vom System zurückgesetzt)."""
+        try:
+            await asyncio.wait_for(self.device.host.send_command(hci.HCI_Read_BD_ADDR_Command()), 6)
+        except Exception as e:  # noqa: BLE001
+            raise OSError(19, f"Adapter antwortet nicht mehr ({e!r})") from e
+
     async def stop(self) -> None:
         try:
             if self.device is not None:

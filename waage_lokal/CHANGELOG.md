@@ -1,3 +1,8 @@
+## 0.1.3
+
+- Jede Minute ein Lebenszeichen vom Adapter: Wurde er vom System zurückgesetzt, öffnet das Add-on ihn neu,
+  statt stumm weiterzulauschen.
+
 ## 0.1.2
 
 - Behoben: Ein Verbindungsabriss beim Verschlüsseln wurde als „Kopplung ungültig“ gewertet und die Kopplung gelöscht.

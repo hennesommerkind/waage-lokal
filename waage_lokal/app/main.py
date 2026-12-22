@@ -21,7 +21,7 @@ import funk as funk_mod
 import hci_kanal
 import sitzung
 
-VERSION = "0.1.2"
+VERSION = "0.1.3"
 log = logging.getLogger("waage")
 
 STANDARD = {
@@ -191,6 +191,7 @@ class Dienst:
                           self.funk.werbung_gesamt, self.funk.werbung_waage)
                 self.funk.werbung_gesamt = self.funk.werbung_waage = 0
                 naechster_puls = time.monotonic() + 60
+                await self.funk.lebenszeichen()  # wirft -> Neuanlauf mit frisch geöffnetem Adapter
             try:
                 adresse, rssi, gesehen = await asyncio.wait_for(self.funk.gesehen.get(), 30)
             except asyncio.TimeoutError:
