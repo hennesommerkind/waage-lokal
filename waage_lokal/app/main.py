@@ -21,7 +21,7 @@ import funk as funk_mod
 import hci_kanal
 import sitzung
 
-VERSION = "0.1.4"
+VERSION = "0.1.5"
 log = logging.getLogger("waage")
 
 STANDARD = {

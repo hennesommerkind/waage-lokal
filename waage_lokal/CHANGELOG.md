@@ -1,3 +1,9 @@
+## 0.1.5
+
+- Bei bestehender Kopplung wird sofort nach dem Verbinden verschlüsselt, nicht erst nach zwei Sekunden.
+  Nach einer normalen Wiegung hatte die Waage die Verbindung sonst vorher wieder getrennt.
+- Ausführliches Protokoll nennt den Grund, wenn eine Verbindung endet.
+
 ## 0.1.4
 
 - Der Adapter wird an seiner Adresse wiedergefunden, auch wenn seine Nummer wechselt (hci0 ↔ hci1).

@@ -217,8 +217,15 @@ class Funk:
                                                 max_latency=0, supervision_timeout=5000)
         connection = await self.device.connect(adresse, own_address_type=self.eigene_adresse, timeout=20,
                                                connection_parameters_preferences={hci.HCI_LE_1M_PHY: werte})
+        def beendet(grund=None, *_):
+            try:
+                log.debug("Verbindung beendet (Grund 0x%02X)", int(grund))
+            except (TypeError, ValueError):
+                log.debug("Verbindung beendet (%r)", grund)
+        connection.on("disconnection", beendet)
         try:
-            await asyncio.sleep(2.0 * ZEITFAKTOR)  # der Waage Zeit zum „Setzen“ geben, bevor die erste Anfrage kommt
+            # Bei bestehender Kopplung SOFORT verschlüsseln (so machen es Telefon und BlueZ). Nach einer
+            # normalen Wiegung trennt die Waage sonst binnen zwei Sekunden wieder.
             if await self.gekoppelt(connection.peer_address):
                 try:
                     await asyncio.wait_for(connection.encrypt(), 15)
@@ -232,6 +239,7 @@ class Funk:
                         raise Getrennt("Kopplung verworfen, neuer Versuch bei der nächsten Meldung der Waage") from e
                     raise Getrennt(f"Verbindung beim Verschlüsseln abgerissen ({e!r})") from e
 
+            await asyncio.sleep(2.0 * ZEITFAKTOR)  # der Waage Zeit zum „Setzen“ geben, bevor die erste Anfrage kommt
             peer = Peer(connection)
             try:
                 await peer.request_mtu(185)
