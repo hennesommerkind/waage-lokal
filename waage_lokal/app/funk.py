@@ -128,6 +128,8 @@ class Funk:
         self.gesehen: asyncio.Queue = asyncio.Queue()
         self.ziel: str | None = None       # feste Adresse der Waage (ohne Typkennung), None = suchen
         self._letzte_meldung: dict[str, float] = {}
+        self.werbung_gesamt = 0   # empfangene Werbepakete aller Geräte (zeigt, ob die Suche läuft)
+        self.werbung_waage = 0    # davon von der Waage
 
     async def start(self) -> None:
         if self.hci_paar is not None:
@@ -161,6 +163,7 @@ class Funk:
 
     # -------------------------------------------------------------- Suchen
     def _on_werbung(self, adv) -> None:
+        self.werbung_gesamt += 1
         adresse = adv.address.to_string(False).upper()
         if self.ziel:
             if adresse != self.ziel:
@@ -170,9 +173,12 @@ class Funk:
             if not ist_body_plus(name, dienste):
                 return
         now = time.monotonic()
-        if now - self._letzte_meldung.get(adresse, 0) > 3.0:  # eine Meldung je Werbe-Serie
+        self.werbung_waage += 1
+        # Höchstens eine Meldung je Sekunde – aber fortlaufend: Die Waage wirbt teils minutenlang ohne Pause,
+        # und nach der Ruhezeit muss die nächste Meldung trotzdem ankommen.
+        if now - self._letzte_meldung.get(adresse, 0) >= 1.0:
+            self._letzte_meldung[adresse] = now
             self.gesehen.put_nowait((adv.address, adv.rssi, now))
-        self._letzte_meldung[adresse] = now
 
     async def suche_starten(self) -> None:
         await self.device.start_scanning(active=True, own_address_type=self.eigene_adresse, filter_duplicates=False)

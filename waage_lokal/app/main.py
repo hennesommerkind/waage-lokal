@@ -21,7 +21,7 @@ import funk as funk_mod
 import hci_kanal
 import sitzung
 
-VERSION = "0.1.0"
+VERSION = "0.1.1"
 log = logging.getLogger("waage")
 
 STANDARD = {
@@ -184,7 +184,13 @@ class Dienst:
                      "drücken, bis „Start app“ im Display steht.")
         ruhe_bis = 0.0
         naechster_webdav = time.monotonic() + 60
+        naechster_puls = time.monotonic() + 60
         while not stop.is_set():
+            if time.monotonic() >= naechster_puls:
+                log.debug("Lausche: %d Werbepakete in der letzten Minute, davon %d von der Waage",
+                          self.funk.werbung_gesamt, self.funk.werbung_waage)
+                self.funk.werbung_gesamt = self.funk.werbung_waage = 0
+                naechster_puls = time.monotonic() + 60
             try:
                 adresse, rssi, gesehen = await asyncio.wait_for(self.funk.gesehen.get(), 30)
             except asyncio.TimeoutError:

@@ -1,5 +1,5 @@
 name: Waage lokal
-version: "0.1.0"
+version: "0.1.1"
 slug: waage_lokal
 description: Withings/Nokia Body+ per Bluetooth auslesen – ohne Withings-Cloud
 url: https://github.com/hennesommerkind/waage-lokal
