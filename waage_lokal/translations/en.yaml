@@ -28,7 +28,7 @@ configuration:
     description: "aus = nichts anfassen (richtig, solange die Waage ihre Benutzer kennt). withings = Liste einmal bei Withings abholen und aufheben. gespeichert = aufgehobene Liste ohne Internet erneut übertragen."
   personen:
     name: Personen
-    description: "Benutzer-ID der Waage einem Namen zuordnen, z. B. id: 12345678, name: Max, groesse_cm: 180 (Größe nur für den BMI). Die ID steht nach der ersten Messung im Protokoll."
+    description: "Benutzer-ID der Waage einem Namen zuordnen, z. B. id: 12345678, name: Max, groesse_cm: 180 (Größe nur für den BMI). Die ID steht nach der ersten Messung im Protokoll. gewicht_kg (ungefähres aktuelles Gewicht) hilft der Waage beim Wiedererkennen, wirkt mit „Benutzerliste: gespeichert“."
   mqtt:
     name: Sensoren in Home Assistant anlegen (MQTT)
     description: Nutzt von selbst das Mosquitto-Add-on.

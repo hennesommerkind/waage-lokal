@@ -49,7 +49,18 @@ def beschreibung(body: dict) -> str:
     return ", ".join(leute) or "niemand"
 
 
-def quelle(modus: str, datei: str):
+def gewichte_eintragen(body: dict, gewichte: dict | None) -> list[str]:
+    """Bekannte aktuelle Gewichte in die Liste schreiben (die Waage ordnet Wiegungen darüber zu)."""
+    geaendert = []
+    for u in body.get("sp", {}).get("users", []):
+        g = (gewichte or {}).get(u.get("id"))
+        if g and abs(float(u.get("wt") or 0) - g) >= 0.05:
+            u["wt"] = round(g, 2)
+            geaendert.append(f"{u.get('sn')} {u['wt']} kg")
+    return geaendert
+
+
+def quelle(modus: str, datei: str, gewichte: dict | None = None):
     """Liefert die Funktion, die `fuehre_sitzung` nach der Benutzerliste fragt – oder None."""
     if modus == "withings":
         async def holen(probe: dict, maske):
@@ -71,7 +82,9 @@ def quelle(modus: str, datei: str):
                 return None
             if isinstance(body.get("syp"), dict) and "utc" in body["syp"]:
                 body["syp"]["utc"] = int(time.time())
-            log.info("Aufgehobene Benutzerliste wird übertragen: %s", beschreibung(body))
+            neu = gewichte_eintragen(body, gewichte)
+            log.info("Aufgehobene Benutzerliste wird übertragen: %s%s", beschreibung(body),
+                     f" – Gewicht aktualisiert: {', '.join(neu)}" if neu else "")
             return body
         return laden
     return None

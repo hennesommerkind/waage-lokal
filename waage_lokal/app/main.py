@@ -21,7 +21,7 @@ import funk as funk_mod
 import hci_kanal
 import sitzung
 
-VERSION = "0.1.3"
+VERSION = "0.1.4"
 log = logging.getLogger("waage")
 
 STANDARD = {
@@ -81,6 +81,16 @@ class Dienst:
         # noch kein eigener Schlüssel: jetzt einen würfeln, gemerkt wird er erst, wenn die Waage ihn angenommen hat
         return None, {"account_id": 123456, "kl": sitzung.neuer_schluessel(), "adv_key": sitzung.neuer_schluessel()}
 
+    def gewichte(self) -> dict[int, float]:
+        """Aktuelles Gewicht je Benutzer-ID: Daran erkennt die Waage, wer auf ihr steht."""
+        letzte = self.zustand.get("letzte", {})
+        out: dict[int, float] = {}
+        for p in self.opt.get("personen") or []:
+            g = (letzte.get(p.get("name")) or {}).get("gewicht_kg") or p.get("gewicht_kg")
+            if p.get("id") and g:
+                out[int(p["id"])] = float(g)
+        return out
+
     # ------------------------------------------------------------------ nach einer Sitzung
     def _speichern(self, messungen: list[dict], probe: dict) -> None:
         neu = self.ablage.speichern(messungen, probe)
@@ -138,7 +148,7 @@ class Dienst:
     async def sitzung_mit(self, adresse) -> None:
         kl, neu = self.schluessel()
         modus = self.opt.get("benutzerliste", "aus")
-        quelle = bl.quelle(modus, os.path.join(self.daten_ordner, "benutzerliste.json"))
+        quelle = bl.quelle(modus, os.path.join(self.daten_ordner, "benutzerliste.json"), self.gewichte())
         self._neu = []
         connection, link = await self.funk.verbinden(adresse)
         try:
@@ -176,6 +186,10 @@ class Dienst:
         feste = (self.opt.get("waage_adresse") or "").strip().upper() or self.zustand.get("adresse")
         self.funk.ziel = feste or None
         await self.funk.start()
+        eigene = str(self.funk.device.public_address).split("/")[0].upper()
+        if self.funk.hci_paar is None and not eigene.startswith("00:00:00:00:00:00") \
+                and self.zustand.get("adapter_adresse") != eigene:
+            self.zustand.set(adapter_adresse=eigene)
         await self.funk.suche_starten()
         if feste:
             log.info("Warte auf die Waage %s – einfach wiegen.", feste)
@@ -239,6 +253,26 @@ class Dienst:
             self.mqtt.stop()
 
 
+def adapter_waehlen(gewuenscht: int, gemerkt: str | None) -> int:
+    """Die Nummer eines USB-Adapters kann sich ändern (hci0 -> hci1), wenn er sich neu anmeldet.
+    Deshalb: den zuletzt benutzten Adapter an seiner Adresse wiederfinden; gibt es nur einen, diesen nehmen."""
+    try:
+        liste = hci_kanal.adapter_liste()
+    except Exception:  # noqa: BLE001
+        return gewuenscht
+    if gemerkt:
+        for a in liste:
+            if a["adresse"] == gemerkt:
+                return a["index"]
+    if any(a["index"] == gewuenscht for a in liste):
+        return gewuenscht
+    if len(liste) == 1:
+        log.info("Adapter hci%d gibt es gerade nicht – nehme den einzigen vorhandenen: hci%d",
+                 gewuenscht, liste[0]["index"])
+        return liste[0]["index"]
+    return gewuenscht
+
+
 def adapter_melden(index: int) -> None:
     try:
         liste = hci_kanal.adapter_liste()
@@ -273,7 +307,9 @@ async def amain() -> int:
     pause = 30
     while not stop.is_set():
         dienst = Dienst(opt, daten, ziel)
-        adapter_melden(int(opt.get("adapter") or 0))
+        index = adapter_waehlen(int(opt.get("adapter") or 0), dienst.zustand.get("adapter_adresse"))
+        dienst.funk.transport_name = str(index)
+        adapter_melden(index)
         pause = 30
         arbeit = asyncio.create_task(dienst.lauf(stop))
         warten = asyncio.create_task(stop.wait())

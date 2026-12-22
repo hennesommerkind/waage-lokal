@@ -1,3 +1,10 @@
+## 0.1.4
+
+- Der Adapter wird an seiner Adresse wiedergefunden, auch wenn seine Nummer wechselt (hci0 ↔ hci1).
+- Personen können ein ungefähres aktuelles Gewicht bekommen; mit „Benutzerliste: gespeichert“ erkennt
+  die Waage sie dann wieder. Später wird automatisch das zuletzt gemessene Gewicht verwendet.
+- Zweiter Lauf an der echten Waage: Kopplung, Schlüssel und Abholen von Messungen klappen.
+
 ## 0.1.3
 
 - Jede Minute ein Lebenszeichen vom Adapter: Wurde er vom System zurückgesetzt, öffnet das Add-on ihn neu,
