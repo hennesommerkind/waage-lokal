@@ -21,7 +21,8 @@ import funk as funk_mod
 import hci_kanal
 import sitzung
 
-VERSION = "0.1.5"
+VERSION = "0.1.6"
+ANLAUF = 6.0  # Sekunden zwischen der ersten Meldung der Waage und dem Verbinden
 log = logging.getLogger("waage")
 
 STANDARD = {
@@ -215,6 +216,10 @@ class Dienst:
                 continue
             if time.monotonic() < ruhe_bis or time.monotonic() - gesehen > 1.5:
                 continue
+            # Nicht sofort verbinden: Direkt nach dem Aufsteigen misst die Waage noch und weist Verbindungen ab
+            # (Grund 0x0D). Sie wirbt lange genug; nach ein paar Sekunden nimmt sie an.
+            if time.monotonic() - self.funk.serie_beginn < ANLAUF * funk_mod.ZEITFAKTOR:
+                continue
             log.info("Waage meldet sich (Empfang %s dBm) – verbinde", rssi)
             for versuch in range(1, 4):
                 await self.funk.suche_stoppen()
@@ -231,14 +236,18 @@ class Dienst:
                                  "etwa 3 Sekunden drücken, dann wird er neu hinterlegt.")
                     break
                 except asyncio.CancelledError:
-                    raise
+                    # Bumble meldet einen Verbindungsabriss mitten in einer Anfrage als „abgebrochen“.
+                    # Nur wenn wirklich dieses Programm beendet wird, weiterreichen.
+                    if asyncio.current_task().cancelling():
+                        raise
+                    log.warning("Versuch %d: Die Waage hat die Verbindung beendet", versuch)
                 except Exception as e:  # noqa: BLE001
                     log.warning("Versuch %d fehlgeschlagen: %s", versuch, e if str(e) else repr(e))
                     log.debug("Einzelheiten", exc_info=True)
                 finally:
                     self.funk.warteschlange_leeren()
                     await self.funk.suche_starten()
-                await asyncio.sleep(3)  # nach einem Abbruch schläft die Waage kurz
+                await asyncio.sleep(4 * funk_mod.ZEITFAKTOR)  # nach einem Abbruch schläft die Waage kurz
                 try:
                     adresse, rssi, gesehen = await asyncio.wait_for(self.funk.gesehen.get(), 30)
                 except asyncio.TimeoutError:
@@ -315,7 +324,7 @@ async def amain() -> int:
         warten = asyncio.create_task(stop.wait())
         try:
             await asyncio.wait({arbeit, warten}, return_when=asyncio.FIRST_COMPLETED)
-            if arbeit.done() and arbeit.exception():
+            if arbeit.done() and not arbeit.cancelled() and arbeit.exception():
                 e = arbeit.exception()
                 nr = getattr(e, "errno", None) if isinstance(e, OSError) else None
                 # Adapter kurz weg (USB meldet sich neu an) oder Befehl ohne Antwort: bald wieder versuchen

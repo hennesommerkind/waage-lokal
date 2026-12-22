@@ -128,6 +128,8 @@ class Funk:
         self.gesehen: asyncio.Queue = asyncio.Queue()
         self.ziel: str | None = None       # feste Adresse der Waage (ohne Typkennung), None = suchen
         self._letzte_meldung: dict[str, float] = {}
+        self._zuletzt_gehoert: dict[str, float] = {}
+        self.serie_beginn = 0.0   # Beginn der laufenden Werbe-Serie der Waage
         self.werbung_gesamt = 0   # empfangene Werbepakete aller Geräte (zeigt, ob die Suche läuft)
         self.werbung_waage = 0    # davon von der Waage
 
@@ -181,6 +183,9 @@ class Funk:
                 return
         now = time.monotonic()
         self.werbung_waage += 1
+        if now - self._zuletzt_gehoert.get(adresse, -1e9) > 10.0:
+            self.serie_beginn = now  # die Waage hat sich gerade neu gemeldet
+        self._zuletzt_gehoert[adresse] = now
         # Höchstens eine Meldung je Sekunde – aber fortlaufend: Die Waage wirbt teils minutenlang ohne Pause,
         # und nach der Ruhezeit muss die nächste Meldung trotzdem ankommen.
         if now - self._letzte_meldung.get(adresse, 0) >= 1.0:
@@ -222,7 +227,23 @@ class Funk:
                 log.debug("Verbindung beendet (Grund 0x%02X)", int(grund))
             except (TypeError, ValueError):
                 log.debug("Verbindung beendet (%r)", grund)
+            tot.set()
+        tot = asyncio.Event()
         connection.on("disconnection", beendet)
+
+        async def lebend(coro, frist: float = 15.0):
+            """Eine Anfrage ausführen, aber sofort aufgeben, wenn die Verbindung inzwischen weg ist."""
+            arbeit = asyncio.ensure_future(coro)
+            wache = asyncio.ensure_future(tot.wait())
+            try:
+                fertig, _ = await asyncio.wait({arbeit, wache}, timeout=frist, return_when=asyncio.FIRST_COMPLETED)
+                if arbeit in fertig:
+                    return arbeit.result()
+                raise Getrennt("Die Waage hat die Verbindung beendet" if tot.is_set() else "Die Waage antwortet nicht")
+            finally:
+                for t in (arbeit, wache):
+                    if not t.done():
+                        t.cancel()
         try:
             # Bei bestehender Kopplung SOFORT verschlüsseln (so machen es Telefon und BlueZ). Nach einer
             # normalen Wiegung trennt die Waage sonst binnen zwei Sekunden wieder.
@@ -242,15 +263,19 @@ class Funk:
             await asyncio.sleep(2.0 * ZEITFAKTOR)  # der Waage Zeit zum „Setzen“ geben, bevor die erste Anfrage kommt
             peer = Peer(connection)
             try:
-                await peer.request_mtu(185)
+                await lebend(peer.request_mtu(185), 8)
+            except Getrennt:
+                raise
             except Exception as e:  # noqa: BLE001
                 log.debug("MTU-Aushandlung: %r", e)
-            dienste = await peer.discover_service(UUID(wpp.SERVICE_UUID))
+            if tot.is_set():
+                raise Getrennt("Die Waage hat die Verbindung beendet")
+            dienste = await lebend(peer.discover_service(UUID(wpp.SERVICE_UUID)))
             if not dienste:
-                dienste = [d for d in await peer.discover_services() if wpp.WITH_MARK in str(d.uuid).lower()]
+                dienste = [d for d in await lebend(peer.discover_services()) if wpp.WITH_MARK in str(d.uuid).lower()]
             if not dienste:
                 raise ConnectionError("Das Gerät bietet den Withings-Dienst nicht an")
-            merkmale = await dienste[0].discover_characteristics()
+            merkmale = await lebend(dienste[0].discover_characteristics())
             passend = [m for m in merkmale if str(m.uuid).lower() == wpp.TXRX_UUID] or \
                       [m for m in merkmale if (m.properties & 0x10) and (m.properties & 0x0C)]  # notify + write
             if not passend:

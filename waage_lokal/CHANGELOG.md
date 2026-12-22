@@ -1,3 +1,9 @@
+## 0.1.6
+
+- Behoben: Trennte die Waage mitten im Verbindungsaufbau, beendete sich das Add-on.
+- Verbunden wird erst sechs Sekunden nach der ersten Meldung der Waage. Direkt nach dem Aufsteigen misst sie
+  noch und weist Verbindungen ab (Grund 0x0D).
+
 ## 0.1.5
 
 - Bei bestehender Kopplung wird sofort nach dem Verbinden verschlüsselt, nicht erst nach zwei Sekunden.

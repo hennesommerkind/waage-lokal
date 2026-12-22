@@ -52,6 +52,8 @@ class SimWaage:
         self.device.pairing_config_factory = lambda c: PairingConfig(
             sc=False, mitm=False, bonding=True, delegate=PairingDelegate(io_capability=PairingDelegate.NO_OUTPUT_NO_INPUT))
         # Zustand der „Firmware“
+        self.beschaeftigt_bis = 0.0
+        self.abgewiesen = 0
         self.einrichtungsmodus = False
         self.kl: str | None = None
         self.adv_key: str | None = None
@@ -103,6 +105,16 @@ class SimWaage:
         self.benutzerliste = ""
 
     def _on_connection(self, connection):
+        import time as _t
+        if _t.monotonic() < self.beschaeftigt_bis:  # misst noch: Verbindung abweisen wie das Original
+            self.abgewiesen += 1
+            async def abweisen():
+                await connection.disconnect(0x0D)
+                await asyncio.sleep(0.1)
+                await self.device.start_advertising(auto_restart=False, own_address_type=OwnAddressType.RANDOM,
+                                                    advertising_interval_min=20, advertising_interval_max=20)
+            asyncio.get_running_loop().create_task(abweisen())
+            return
         self.connection = connection
         self.puffer = wpp.Reassembler()
         self.protokoll = []
