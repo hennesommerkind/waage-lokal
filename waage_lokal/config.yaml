@@ -1,5 +1,5 @@
 name: Waage lokal
-version: "0.1.6"
+version: "0.1.7"
 slug: waage_lokal
 description: Withings/Nokia Body+ per Bluetooth auslesen – ohne Withings-Cloud
 url: https://github.com/hennesommerkind/waage-lokal
@@ -53,3 +53,4 @@ schema:
   webdav_benutzer: str?
   webdav_passwort: password?
   protokoll: list(normal|ausfuehrlich)
+  anlauf_sekunden: float(0,120)?

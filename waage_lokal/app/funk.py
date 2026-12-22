@@ -24,6 +24,7 @@ import wpp
 log = logging.getLogger("waage.funk")
 
 SICHERHEITSFEHLER = (0x05, 0x08, 0x0F)  # Authentifizierung/Autorisierung/Verschlüsselung unzureichend
+MITSCHNITT = False  # während einer Verbindung True: dann darf der Funkverkehr ins ausführliche Protokoll
 ZEITFAKTOR = 1.0  # Wartezeiten strecken/stauchen (Tests gegen die simulierte Waage laufen schneller)
 
 
@@ -130,6 +131,9 @@ class Funk:
         self._letzte_meldung: dict[str, float] = {}
         self._zuletzt_gehoert: dict[str, float] = {}
         self.serie_beginn = 0.0   # Beginn der laufenden Werbe-Serie der Waage
+        self.serie_ende = 0.0
+        self.serie_anzahl = 0
+        self._werbung_text: str | None = None
         self.werbung_gesamt = 0   # empfangene Werbepakete aller Geräte (zeigt, ob die Suche läuft)
         self.werbung_waage = 0    # davon von der Waage
 
@@ -185,12 +189,28 @@ class Funk:
         self.werbung_waage += 1
         if now - self._zuletzt_gehoert.get(adresse, -1e9) > 10.0:
             self.serie_beginn = now  # die Waage hat sich gerade neu gemeldet
+            self.serie_anzahl = 0
+            self._werbung_text = None
+            log.debug("Waage beginnt zu werben (Empfang %s dBm)", adv.rssi)
         self._zuletzt_gehoert[adresse] = now
+        self.serie_ende = now
+        self.serie_anzahl += 1
+        text = bytes(adv.data_bytes).hex()
+        if text != self._werbung_text:  # Inhalt der Werbung nur zeigen, wenn er sich ändert
+            self._werbung_text = text
+            log.debug("Werbung %.1f s nach Beginn: %s", now - self.serie_beginn, text)
         # Höchstens eine Meldung je Sekunde – aber fortlaufend: Die Waage wirbt teils minutenlang ohne Pause,
         # und nach der Ruhezeit muss die nächste Meldung trotzdem ankommen.
         if now - self._letzte_meldung.get(adresse, 0) >= 1.0:
             self._letzte_meldung[adresse] = now
             self.gesehen.put_nowait((adv.address, adv.rssi, now))
+
+    def serie_pruefen(self) -> None:
+        """Ist eine Werbe-Serie zu Ende, ihre Dauer festhalten (zeigt, wie lange die Waage erreichbar war)."""
+        if self.serie_anzahl and time.monotonic() - self.serie_ende > 10.0:
+            log.debug("Waage hat aufgehört zu werben: %d Pakete in %.1f s", self.serie_anzahl,
+                      self.serie_ende - self.serie_beginn)
+            self.serie_anzahl = 0
 
     async def suche_starten(self) -> None:
         await self.device.start_scanning(active=True, own_address_type=self.eigene_adresse, filter_duplicates=False)

@@ -9,6 +9,7 @@ import asyncio
 import json
 import logging
 import os
+import re
 import signal
 import sys
 import time
@@ -21,15 +22,17 @@ import funk as funk_mod
 import hci_kanal
 import sitzung
 
-VERSION = "0.1.6"
-ANLAUF = 6.0  # Sekunden zwischen der ersten Meldung der Waage und dem Verbinden
+VERSION = "0.1.7"
 log = logging.getLogger("waage")
+
+ANLAUF = 6.0  # Sekunden zwischen der ersten Meldung der Waage und dem Verbinden
 
 STANDARD = {
     "adapter": 0, "waage_adresse": "", "schluessel": "eigen", "withings_kl": "", "withings_adv_key": "",
     "withings_konto_id": 0, "wlan_abschalten": True, "messungen_loeschen": True, "benutzerliste": "aus",
     "personen": [], "mqtt": True, "mqtt_host": "", "mqtt_port": 1883, "mqtt_benutzer": "", "mqtt_passwort": "",
     "webdav_url": "", "webdav_benutzer": "", "webdav_passwort": "", "protokoll": "normal",
+    "anlauf_sekunden": ANLAUF,
 }
 
 
@@ -151,7 +154,12 @@ class Dienst:
         modus = self.opt.get("benutzerliste", "aus")
         quelle = bl.quelle(modus, os.path.join(self.daten_ordner, "benutzerliste.json"), self.gewichte())
         self._neu = []
-        connection, link = await self.funk.verbinden(adresse)
+        funk_mod.MITSCHNITT = True
+        try:
+            connection, link = await self.funk.verbinden(adresse)
+        except BaseException:
+            funk_mod.MITSCHNITT = False
+            raise
         try:
             erg = await asyncio.wait_for(sitzung.fuehre_sitzung(
                 link, kl=kl, schluessel_neu=neu, zeitzone=self.zeitzone,
@@ -161,6 +169,7 @@ class Dienst:
         finally:
             await asyncio.sleep(0.5)  # die Waage trennt nach DISCONNECT von selbst
             await self.funk.trennen(connection)
+            funk_mod.MITSCHNITT = False
 
         self.sitzungen += 1
         adr = adresse.to_string(False).upper()
@@ -201,6 +210,7 @@ class Dienst:
         naechster_webdav = time.monotonic() + 60
         naechster_puls = time.monotonic() + 60
         while not stop.is_set():
+            self.funk.serie_pruefen()
             if time.monotonic() >= naechster_puls:
                 log.debug("Lausche: %d Werbepakete in der letzten Minute, davon %d von der Waage",
                           self.funk.werbung_gesamt, self.funk.werbung_waage)
@@ -218,9 +228,11 @@ class Dienst:
                 continue
             # Nicht sofort verbinden: Direkt nach dem Aufsteigen misst die Waage noch und weist Verbindungen ab
             # (Grund 0x0D). Sie wirbt lange genug; nach ein paar Sekunden nimmt sie an.
-            if time.monotonic() - self.funk.serie_beginn < ANLAUF * funk_mod.ZEITFAKTOR:
+            anlauf = float(self.opt.get("anlauf_sekunden", ANLAUF))
+            if time.monotonic() - self.funk.serie_beginn < anlauf * funk_mod.ZEITFAKTOR:
                 continue
-            log.info("Waage meldet sich (Empfang %s dBm) – verbinde", rssi)
+            log.info("Waage meldet sich (Empfang %s dBm) – verbinde %.1f s nach ihrer ersten Meldung", rssi,
+                     time.monotonic() - self.funk.serie_beginn)
             for versuch in range(1, 4):
                 await self.funk.suche_stoppen()
                 try:
@@ -301,10 +313,23 @@ async def amain() -> int:
     logging.basicConfig(level=logging.DEBUG if opt.get("protokoll") == "ausfuehrlich" else logging.INFO,
                         format="%(asctime)s %(message)s", datefmt="%d.%m. %H:%M:%S", stream=sys.stdout)
     ausfuehrlich = opt.get("protokoll") == "ausfuehrlich"
-    logging.getLogger("bumble").setLevel(logging.INFO if ausfuehrlich else logging.ERROR)
-    # Im normalen Protokoll nur die eigenen Meldungen und echte Fehler zeigen
+    logging.getLogger("bumble").setLevel(logging.DEBUG if ausfuehrlich else logging.ERROR)
+
+    def sieb(r: logging.LogRecord) -> bool:
+        """Normal: nur eigene Meldungen und echte Fehler. Ausführlich: zusätzlich der Funkverkehr mit der
+        Waage, aber nur während einer Verbindung und ohne die Flut der Werbepakete."""
+        if r.name.startswith("waage") or r.levelno >= logging.ERROR:
+            return True
+        if not ausfuehrlich or not funk_mod.MITSCHNITT or r.name not in ("bumble.host", "bumble.l2cap", "bumble.smp"):
+            return False
+        text = " ".join(re.sub(r"\x1b\[[0-9;]*m", "", str(r.getMessage())).split())
+        if "ADVERTISING_REPORT" in text or "Advertising_Report" in text:
+            return False
+        r.msg, r.args = "HCI " + text[:420], ()
+        return True
+
     for h in logging.getLogger().handlers:
-        h.addFilter(lambda r: ausfuehrlich or r.name.startswith("waage") or r.levelno >= logging.ERROR)
+        h.addFilter(sieb)
     log.info("Waage lokal %s startet", VERSION)
     stop = asyncio.Event()
     loop = asyncio.get_running_loop()

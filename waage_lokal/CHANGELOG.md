@@ -1,3 +1,9 @@
+## 0.1.7
+
+- Diagnose: Das ausführliche Protokoll zeichnet während einer Verbindung den Funkverkehr mit der Waage auf,
+  zeigt den Inhalt ihrer Werbepakete und wie lange sie wirbt.
+- Die Anlaufzeit vor dem Verbinden ist einstellbar (`anlauf_sekunden`).
+
 ## 0.1.6
 
 - Behoben: Trennte die Waage mitten im Verbindungsaufbau, beendete sich das Add-on.
