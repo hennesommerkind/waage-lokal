@@ -22,10 +22,13 @@ import funk as funk_mod
 import hci_kanal
 import sitzung
 
-VERSION = "0.1.7"
+VERSION = "0.1.8"
 log = logging.getLogger("waage")
 
-ANLAUF = 6.0  # Sekunden zwischen der ersten Meldung der Waage und dem Verbinden
+# Sekunden zwischen der ersten Meldung der Waage und dem Verbinden. Gemessen an einer Body+ (Firmware 1651):
+# Sie wirbt ab dem Aufsteigen rund 45 s. In den ersten ~13 s misst sie noch – wer da verbindet, bekommt keine
+# Antwort und die Waage setzt ihren Funk zurück. Ab 20 s klappt die Sitzung.
+ANLAUF = 20.0
 
 STANDARD = {
     "adapter": 0, "waage_adresse": "", "schluessel": "eigen", "withings_kl": "", "withings_adv_key": "",
@@ -325,6 +328,7 @@ async def amain() -> int:
         text = " ".join(re.sub(r"\x1b\[[0-9;]*m", "", str(r.getMessage())).split())
         if "ADVERTISING_REPORT" in text or "Advertising_Report" in text:
             return False
+        text = re.sub(r"(long_term_key|random_number|encrypted_diversifier): \S+", r"\1: ***", text)  # Kopplung nicht ins Protokoll
         r.msg, r.args = "HCI " + text[:420], ()
         return True
 

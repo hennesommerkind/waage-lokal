@@ -53,4 +53,4 @@ configuration:
     description: „ausfuehrlich“ zeigt jeden gesendeten und empfangenen Rahmen – für die Fehlersuche.
   anlauf_sekunden:
     name: Anlaufzeit in Sekunden (optional)
-    description: So lange wartet das Add-on nach der ersten Meldung der Waage, bevor es verbindet. Standard 6. Ein hoher Wert (z. B. 120) heißt praktisch „nur lauschen“.
+    description: So lange wartet das Add-on nach der ersten Meldung der Waage, bevor es verbindet. Standard 20. Ein hoher Wert (z. B. 120) heißt praktisch „nur lauschen“.

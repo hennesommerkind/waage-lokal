@@ -1,3 +1,9 @@
+## 0.1.8
+
+- Verbunden wird jetzt 20 Sekunden nach der ersten Meldung der Waage (vorher 6). Damit klappt das Abholen
+  nach einer normalen Wiegung: Die Waage wirbt rund 45 Sekunden, misst aber in den ersten etwa 13 noch.
+- Der Funkmitschnitt zeigt den Kopplungsschlüssel nicht mehr.
+
 ## 0.1.7
 
 - Diagnose: Das ausführliche Protokoll zeichnet während einer Verbindung den Funkverkehr mit der Waage auf,
